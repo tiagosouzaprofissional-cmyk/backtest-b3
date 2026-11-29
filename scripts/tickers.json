@@ -1,0 +1,92 @@
+[
+  {
+    "symbol": "BOVA11.SA",
+    "ticker": "BOVA11",
+    "name": "iShares Ibovespa ETF",
+    "type": "ETF"
+  },
+  {
+    "symbol": "BBAS3.SA",
+    "ticker": "BBAS3",
+    "name": "Banco do Brasil",
+    "type": "Ação"
+  },
+  {
+    "symbol": "BBDC3.SA",
+    "ticker": "BBDC3",
+    "name": "Bradesco ON",
+    "type": "Ação"
+  },
+  {
+    "symbol": "ITUB4.SA",
+    "ticker": "ITUB4",
+    "name": "Itaú Unibanco PN",
+    "type": "Ação"
+  },
+  {
+    "symbol": "PETR4.SA",
+    "ticker": "PETR4",
+    "name": "Petrobras PN",
+    "type": "Ação"
+  },
+  {
+    "symbol": "VALE3.SA",
+    "ticker": "VALE3",
+    "name": "Vale ON",
+    "type": "Ação"
+  },
+  {
+    "symbol": "WEGE3.SA",
+    "ticker": "WEGE3",
+    "name": "WEG ON",
+    "type": "Ação"
+  },
+  {
+    "symbol": "CPFE3.SA",
+    "ticker": "CPFE3",
+    "name": "CPFL Energia",
+    "type": "Ação"
+  },
+  {
+    "symbol": "DIRR3.SA",
+    "ticker": "DIRR3",
+    "name": "Direcional Engenharia",
+    "type": "Ação"
+  },
+  {
+    "symbol": "VULC3.SA",
+    "ticker": "VULC3",
+    "name": "Vulcabras",
+    "type": "Ação"
+  },
+  {
+    "symbol": "MELK3.SA",
+    "ticker": "MELK3",
+    "name": "Melnick",
+    "type": "Ação"
+  },
+  {
+    "symbol": "BRBI11.SA",
+    "ticker": "BRBI11",
+    "name": "BR Partners",
+    "type": "Unit"
+  },
+  {
+    "symbol": "TRXF11.SA",
+    "ticker": "TRXF11",
+    "name": "TRX Real Estate",
+    "type": "FII"
+  },
+  {
+    "symbol": "HGLG11.SA",
+    "ticker": "HGLG11",
+    "name": "Pátria Logística",
+    "type": "FII"
+  },
+  {
+    "symbol": "XSPI11.SA",
+    "ticker": "XSPI11",
+    "name": "XP Selection",
+    "type": "ETF/FII"
+  }
+]
