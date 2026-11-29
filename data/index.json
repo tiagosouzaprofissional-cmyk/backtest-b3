@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-11-29",
+  "isDemo": true,
+  "tickers": [
+    {
+      "ticker": "DEMO_B3",
+      "name": "Série demonstrativa B3 (sintética)",
+      "type": "Demo",
+      "firstDate": "2018-01-02",
+      "lastDate": "2026-11-27",
+      "count": 2324
+    }
+  ]
+}
