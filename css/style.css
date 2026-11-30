@@ -536,3 +536,42 @@ table.trade-table {
     transition: none !important;
   }
 }
+/* Adições para seletor de estratégias e painel RSI */
+.strategy-group {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.strategy-group[hidden] {
+  display: none;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-primary);
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.checkbox-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--accent-strategy);
+  flex-shrink: 0;
+}
+
+.chart-box-osc {
+  position: relative;
+  height: 210px;
+  width: 100%;
+}
+
+.badge-tp {
+  background: #E6F4EF;
+  color: #08563D;
+}
