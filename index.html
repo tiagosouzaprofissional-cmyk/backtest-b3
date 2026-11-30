@@ -19,7 +19,7 @@
   <header class="topbar">
     <div class="brand">
       <h1 class="brand-title">Backtest B3</h1>
-      <p class="brand-subtitle">Rompimento Donchian com filtro de tendência e controle de risco</p>
+      <p class="brand-subtitle" id="brandSubtitle">Rompimento Donchian com filtro de tendência e controle de risco</p>
     </div>
     <div class="topbar-meta">
       <span class="meta-item" id="metaTicker">Carregando ativo...</span>
@@ -46,7 +46,14 @@
   <div class="workbench">
     <aside id="controlsPanel" class="controls" aria-label="Parâmetros da simulação">
       <section class="control-section">
-        <h2 class="section-heading">Ativo e janela</h2>
+        <h2 class="section-heading">Estratégia e ativo</h2>
+        <div class="field">
+          <label for="strategySelect">Estratégia</label>
+          <select id="strategySelect">
+            <option value="donchian-ema200">Donchian + EMA 200 + Risco</option>
+            <option value="rsi-steroids">RSI on Steroids (V1 / V2)</option>
+          </select>
+        </div>
         <div class="field">
           <label for="tickerSelect">Papel da B3</label>
           <select id="tickerSelect"></select>
@@ -73,60 +80,116 @@
         </div>
       </section>
 
-      <section class="control-section">
-        <h2 class="section-heading">Regras Donchian e tendência</h2>
-        <div class="field-row">
-          <div class="field">
-            <label for="entryPeriod">Entrada (candles)</label>
-            <input type="number" id="entryPeriod" min="2" max="200" value="20" />
+      <div id="donchianControls" class="strategy-group">
+        <section class="control-section">
+          <h2 class="section-heading">Regras Donchian e tendência</h2>
+          <div class="field-row">
+            <div class="field">
+              <label for="entryPeriod">Entrada (candles)</label>
+              <input type="number" id="entryPeriod" min="2" max="200" value="20" />
+            </div>
+            <div class="field">
+              <label for="exitPeriod">Saída (candles)</label>
+              <input type="number" id="exitPeriod" min="2" max="200" value="10" />
+            </div>
           </div>
           <div class="field">
-            <label for="exitPeriod">Saída (candles)</label>
-            <input type="number" id="exitPeriod" min="2" max="200" value="10" />
+            <label for="emaPeriod">Filtro de tendência EMA (candles)</label>
+            <input type="number" id="emaPeriod" min="5" max="400" value="200" />
           </div>
-        </div>
-        <div class="field">
-          <label for="emaPeriod">Filtro de tendência EMA (candles)</label>
-          <input type="number" id="emaPeriod" min="5" max="400" value="200" />
-        </div>
-        <p class="field-hint">
-          Compra no fechamento acima da máxima dos últimos N fechamentos e acima da EMA. Sem look-ahead.
-        </p>
-      </section>
+          <p class="field-hint">
+            Compra no fechamento acima da máxima dos últimos N fechamentos e acima da EMA. Sem look-ahead.
+          </p>
+        </section>
 
-      <section class="control-section">
-        <h2 class="section-heading">Gestão de risco</h2>
-        <div class="field-row">
-          <div class="field">
-            <label for="trailingStopPct">Trailing stop (%)</label>
-            <input type="number" id="trailingStopPct" min="0" max="50" step="0.5" value="8" />
+        <section class="control-section">
+          <h2 class="section-heading">Gestão de risco</h2>
+          <div class="field-row">
+            <div class="field">
+              <label for="trailingStopPct">Trailing stop (%)</label>
+              <input type="number" id="trailingStopPct" min="0" max="50" step="0.5" value="8" />
+            </div>
+            <div class="field">
+              <label for="circuitBreakerPct">Circuit breaker (%)</label>
+              <input type="number" id="circuitBreakerPct" min="0" max="60" step="1" value="15" />
+            </div>
           </div>
           <div class="field">
-            <label for="circuitBreakerPct">Circuit breaker (%)</label>
-            <input type="number" id="circuitBreakerPct" min="0" max="60" step="1" value="15" />
+            <label for="sizingMode">Tamanho da posição</label>
+            <select id="sizingMode">
+              <option value="atr">Volatilidade (risco por ATR)</option>
+              <option value="full">100% do capital</option>
+            </select>
           </div>
-        </div>
-        <div class="field">
-          <label for="sizingMode">Tamanho da posição</label>
-          <select id="sizingMode">
-            <option value="atr">Volatilidade (risco por ATR)</option>
-            <option value="full">100% do capital</option>
-          </select>
-        </div>
-        <div id="atrRiskGroup" class="field-row">
+          <div id="atrRiskGroup" class="field-row">
+            <div class="field">
+              <label for="atrRiskPct">Risco por ATR (%)</label>
+              <input type="number" id="atrRiskPct" min="0.1" max="10" step="0.1" value="1" />
+            </div>
+            <div class="field">
+              <label for="atrPeriod">Período ATR</label>
+              <input type="number" id="atrPeriod" min="2" max="60" value="14" />
+            </div>
+          </div>
+          <p class="field-hint">
+            Use 0 em Trailing stop ou Circuit breaker para desativar a trava. O Circuit breaker só rearma após o preço cruzar abaixo e voltar acima da EMA.
+          </p>
+        </section>
+      </div>
+
+      <div id="rsiControls" class="strategy-group" hidden>
+        <section class="control-section">
+          <h2 class="section-heading">Indicador RSI on Steroids</h2>
+          <div class="field-row">
+            <div class="field">
+              <label for="rsiLen">Período do RSI</label>
+              <input type="number" id="rsiLen" min="1" max="100" value="7" />
+            </div>
+            <div class="field">
+              <label for="nivelCompra">Nível de gatilho</label>
+              <input type="number" id="nivelCompra" min="1" max="99" step="1" value="40" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="ema1Len">Período EMA 1</label>
+              <input type="number" id="ema1Len" min="1" max="100" value="3" />
+            </div>
+            <div class="field">
+              <label for="ema2Len">Período EMA 2</label>
+              <input type="number" id="ema2Len" min="1" max="100" value="10" />
+            </div>
+          </div>
+          <label class="checkbox-field" for="usarRompimento">
+            <input type="checkbox" id="usarRompimento" checked />
+            <span>Versão 2: comprar no rompimento da máxima anterior</span>
+          </label>
+          <p class="field-hint">
+            Desmarcado = Versão 1 (compra na abertura seguinte ao cruzar abaixo do nível). Marcado = Versão 2 (acompanha RSI abaixo do nível e compra via stop na máxima do dia anterior).
+          </p>
+        </section>
+
+        <section class="control-section">
+          <h2 class="section-heading">Alvos e degraus de queda</h2>
+          <div class="field-row">
+            <div class="field">
+              <label for="tpPerc">Take Profit (%)</label>
+              <input type="number" id="tpPerc" min="0.1" max="300" step="0.5" value="10" />
+            </div>
+            <div class="field">
+              <label for="slPerc">Stop Loss (%)</label>
+              <input type="number" id="slPerc" min="0.1" max="99" step="0.5" value="5" />
+            </div>
+          </div>
           <div class="field">
-            <label for="atrRiskPct">Risco por ATR (%)</label>
-            <input type="number" id="atrRiskPct" min="0.1" max="10" step="0.1" value="1" />
+            <label for="degrauQueda">Degrau para novo sinal ✔ (%)</label>
+            <input type="number" id="degrauQueda" min="1" max="90" step="1" value="10" />
           </div>
-          <div class="field">
-            <label for="atrPeriod">Período ATR</label>
-            <input type="number" id="atrPeriod" min="2" max="60" value="14" />
-          </div>
-        </div>
-        <p class="field-hint">
-          Use 0 em Trailing stop ou Circuit breaker para desativar a trava. O Circuit breaker só rearma após o preço cruzar abaixo e voltar acima da EMA.
-        </p>
-      </section>
+          <p class="field-hint">
+            TP e SL verificam máxima/mínima a partir do pregão seguinte à entrada (Stop Loss tem prioridade em caso de toque duplo no mesmo dia).
+          </p>
+        </section>
+      </div>
 
       <div class="control-actions">
         <button type="button" id="runBtn" class="btn btn-primary">Rodar simulação</button>
@@ -181,15 +244,22 @@
       <section class="pane">
         <div class="pane-header">
           <h2 class="pane-title">Preço ajustado e sinais no gráfico diário</h2>
-          <div class="price-legend">
-            <span><i class="swatch swatch-ema"></i>EMA tendência</span>
-            <span><i class="swatch swatch-high"></i>Donchian superior</span>
-            <span><i class="swatch swatch-low"></i>Donchian inferior</span>
-            <span>C = Compra / V = Donchian / TS = Trailing Stop / CB = Circuit Breaker</span>
-          </div>
+          <div class="price-legend" id="priceLegend"></div>
         </div>
         <div class="price-chart-wrap">
           <div id="priceChart"></div>
+        </div>
+      </section>
+
+      <section class="pane" id="oscillatorPane" hidden>
+        <div class="pane-header">
+          <h2 class="pane-title" id="oscillatorTitle">Painel RSI</h2>
+          <p class="pane-note">Linha tracejada indica o nível de gatilho configurado</p>
+        </div>
+        <div class="chart-stack">
+          <div class="chart-box-osc">
+            <canvas id="oscillatorChart" aria-label="Gráfico do oscilador RSI"></canvas>
+          </div>
         </div>
       </section>
 
@@ -197,13 +267,7 @@
         <div class="pane-header">
           <h2 class="pane-title">Registro de operações</h2>
           <div class="table-tools">
-            <select id="reasonFilter" aria-label="Filtrar operações por motivo de saída">
-              <option value="all">Todas as saídas</option>
-              <option value="Donchian">Donchian</option>
-              <option value="Trailing Stop">Trailing Stop</option>
-              <option value="Circuit Breaker">Circuit Breaker</option>
-              <option value="Em aberto">Em aberto</option>
-            </select>
+            <select id="reasonFilter" aria-label="Filtrar operações por motivo de saída"></select>
             <button type="button" id="exportCsvBtn" class="btn btn-secondary">Exportar CSV</button>
           </div>
         </div>
