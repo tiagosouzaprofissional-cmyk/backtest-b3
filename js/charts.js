@@ -1,5 +1,6 @@
 let equityChartInstance = null;
 let drawdownChartInstance = null;
+let oscillatorChartInstance = null;
 let priceChartInstance = null;
 let priceResizeObserver = null;
 
@@ -10,8 +11,6 @@ const COLORS = {
   risk: '#C4322B',
   riskFill: 'rgba(196, 50, 43, 0.14)',
   riskBench: 'rgba(166, 110, 27, 0.45)',
-  donchianHigh: '#4D7EA8',
-  donchianLow: '#8AA6BF',
   grid: '#E8EDF2',
   ink: '#14191F',
   muted: '#576370',
@@ -25,9 +24,6 @@ function formatCurrencyCompact(value) {
   }).format(value);
 }
 
-/**
- * Reduz pontos apenas se houver excesso extremo no Chart.js mantendo extremos intactos.
- */
 function sampleIndices(length, maxPoints = 900) {
   if (length <= maxPoints) {
     return Array.from({ length }, (_, i) => i);
@@ -64,7 +60,7 @@ export function renderEquityAndDrawdown(equityCanvas, drawdownCanvas, result) {
       labels,
       datasets: [
         {
-          label: 'Estratégia Donchian',
+          label: result.strategyLabel || 'Estratégia',
           data: eqData,
           borderColor: COLORS.strategy,
           backgroundColor: COLORS.strategyFill,
@@ -275,43 +271,24 @@ export function renderPriceChart(container, result) {
     candleSeries.setMarkers(result.series.markers);
   }
 
-  const emaSeries = chart.addLineSeries({
-    color: COLORS.benchmark,
-    lineWidth: 2,
-    priceLineVisible: false,
-    lastValueVisible: false,
-  });
-  const emaData = [];
-  const dHighData = [];
-  const dLowData = [];
-  for (let i = 0; i < candles.length; i++) {
-    const t = candles[i].time;
-    const e = result.series.indicators.ema[i];
-    const h = result.series.indicators.donchianHigh[i];
-    const l = result.series.indicators.donchianLow[i];
-    if (e !== null) emaData.push({ time: t, value: e });
-    if (h !== null) dHighData.push({ time: t, value: h });
-    if (l !== null) dLowData.push({ time: t, value: l });
+  const overlays = result.series.priceOverlays || [];
+  for (const ov of overlays) {
+    const lineSeries = chart.addLineSeries({
+      color: ov.color,
+      lineWidth: ov.lineWidth || 1,
+      lineStyle: ov.lineStyle || 0,
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+    const points = [];
+    for (let i = 0; i < candles.length; i++) {
+      const val = ov.values[i];
+      if (val !== null && val !== undefined) {
+        points.push({ time: candles[i].time, value: val });
+      }
+    }
+    lineSeries.setData(points);
   }
-  emaSeries.setData(emaData);
-
-  const donchianHighSeries = chart.addLineSeries({
-    color: COLORS.donchianHigh,
-    lineWidth: 1,
-    lineStyle: 2,
-    priceLineVisible: false,
-    lastValueVisible: false,
-  });
-  donchianHighSeries.setData(dHighData);
-
-  const donchianLowSeries = chart.addLineSeries({
-    color: COLORS.donchianLow,
-    lineWidth: 1,
-    lineStyle: 2,
-    priceLineVisible: false,
-    lastValueVisible: false,
-  });
-  donchianLowSeries.setData(dLowData);
 
   chart.timeScale().fitContent();
   priceChartInstance = chart;
@@ -327,4 +304,85 @@ export function renderPriceChart(container, result) {
     });
     priceResizeObserver.observe(container);
   }
+}
+
+export function renderOscillatorChart(canvas, oscillator) {
+  if (oscillatorChartInstance) {
+    oscillatorChartInstance.destroy();
+    oscillatorChartInstance = null;
+  }
+  if (!oscillator || typeof window.Chart === 'undefined') return;
+
+  const idxs = sampleIndices(oscillator.times.length);
+  const labels = idxs.map((i) => oscillator.times[i]);
+
+  const datasets = oscillator.lines.map((line) => ({
+    label: line.label,
+    data: idxs.map((i) => {
+      const v = line.values[i];
+      return v === null || v === undefined ? null : Number(v.toFixed(2));
+    }),
+    borderColor: line.color,
+    borderWidth: line.width,
+    pointRadius: 0,
+    fill: false,
+    tension: 0.05,
+  }));
+
+  datasets.push({
+    label: `Gatilho (${oscillator.triggerLevel})`,
+    data: labels.map(() => oscillator.triggerLevel),
+    borderColor: '#008080',
+    borderWidth: 1.5,
+    borderDash: [6, 4],
+    pointRadius: 0,
+    fill: false,
+  });
+
+  oscillatorChartInstance = new window.Chart(canvas, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          align: 'start',
+          labels: {
+            color: COLORS.ink,
+            usePointStyle: true,
+            boxWidth: 8,
+            font: { family: "'IBM Plex Sans', sans-serif", size: 12 },
+          },
+        },
+        tooltip: {
+          backgroundColor: '#14191F',
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: {
+            color: COLORS.muted,
+            maxTicksLimit: 8,
+            font: { family: "'IBM Plex Sans', sans-serif", size: 11 },
+          },
+        },
+        y: {
+          position: 'right',
+          min: 0,
+          max: 100,
+          grid: { color: COLORS.grid },
+          ticks: {
+            color: COLORS.muted,
+            stepSize: 20,
+            font: { family: "'IBM Plex Sans', sans-serif", size: 11 },
+          },
+        },
+      },
+    },
+  });
 }
