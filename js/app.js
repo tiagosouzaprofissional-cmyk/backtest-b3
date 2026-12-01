@@ -1,6 +1,5 @@
 import { loadIndex, loadTickerData } from './dataLoader.js';
-import { donchianStrategy, DONCHIAN_DEFAULTS } from './strategies/donchian.js';
-import { rsiSteroidsStrategy, RSI_STEROIDS_DEFAULTS } from './strategies/rsiSteroids.js';
+import { STRATEGIES, getStrategyDefaults } from './strategies.js';
 import { runBacktest } from './engine.js';
 import {
   renderEquityAndDrawdown,
@@ -8,43 +7,18 @@ import {
   renderOscillatorChart,
 } from './charts.js';
 
-const STRATEGIES = {
-  [donchianStrategy.id]: donchianStrategy,
-  [rsiSteroidsStrategy.id]: rsiSteroidsStrategy,
-};
+const STRATEGY_MAP = new Map(STRATEGIES.map((s) => [s.id, s]));
 
 const els = {
   brandSubtitle: document.getElementById('brandSubtitle'),
   strategySelect: document.getElementById('strategySelect'),
-  donchianControls: document.getElementById('donchianControls'),
-  rsiControls: document.getElementById('rsiControls'),
+  strategyControls: document.getElementById('strategyControls'),
 
   tickerSelect: document.getElementById('tickerSelect'),
   startDate: document.getElementById('startDate'),
   endDate: document.getElementById('endDate'),
   initialCapital: document.getElementById('initialCapital'),
   feePct: document.getElementById('feePct'),
-
-  // Donchian inputs
-  entryPeriod: document.getElementById('entryPeriod'),
-  exitPeriod: document.getElementById('exitPeriod'),
-  emaPeriod: document.getElementById('emaPeriod'),
-  trailingStopPct: document.getElementById('trailingStopPct'),
-  circuitBreakerPct: document.getElementById('circuitBreakerPct'),
-  sizingMode: document.getElementById('sizingMode'),
-  atrRiskGroup: document.getElementById('atrRiskGroup'),
-  atrRiskPct: document.getElementById('atrRiskPct'),
-  atrPeriod: document.getElementById('atrPeriod'),
-
-  // RSI on Steroids inputs
-  rsiLen: document.getElementById('rsiLen'),
-  ema1Len: document.getElementById('ema1Len'),
-  ema2Len: document.getElementById('ema2Len'),
-  usarRompimento: document.getElementById('usarRompimento'),
-  nivelCompra: document.getElementById('nivelCompra'),
-  degrauQueda: document.getElementById('degrauQueda'),
-  tpPerc: document.getElementById('tpPerc'),
-  slPerc: document.getElementById('slPerc'),
 
   runBtn: document.getElementById('runBtn'),
   resetBtn: document.getElementById('resetBtn'),
@@ -83,6 +57,7 @@ const els = {
 
 let currentDataset = null;
 let lastResult = null;
+let activeFieldBindings = []; // [{ field, wrapper, input }]
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -108,86 +83,174 @@ function clearError() {
 }
 
 function getActiveStrategy() {
-  return STRATEGIES[els.strategySelect.value] || donchianStrategy;
+  return STRATEGY_MAP.get(els.strategySelect.value) || STRATEGIES[0];
+}
+
+function createFieldElement(field) {
+  const inputId = `strat-field-${field.key}`;
+
+  if (field.type === 'checkbox') {
+    const label = document.createElement('label');
+    label.className = 'checkbox-field';
+    label.htmlFor = inputId;
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = inputId;
+    input.checked = Boolean(field.default);
+
+    const span = document.createElement('span');
+    span.textContent = field.label;
+
+    label.append(input, span);
+    return { wrapper: label, input };
+  }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+
+  const label = document.createElement('label');
+  label.htmlFor = inputId;
+  label.textContent = field.label;
+
+  let input;
+  if (field.type === 'select') {
+    input = document.createElement('select');
+    input.id = inputId;
+    for (const opt of field.options || []) {
+      const optionEl = document.createElement('option');
+      optionEl.value = opt.value;
+      optionEl.textContent = opt.label;
+      if (opt.value === field.default) optionEl.selected = true;
+      input.appendChild(optionEl);
+    }
+  } else {
+    input = document.createElement('input');
+    input.type = 'number';
+    input.id = inputId;
+    input.value = String(field.default);
+    if (field.min !== undefined) input.min = String(field.min);
+    if (field.max !== undefined) input.max = String(field.max);
+    if (field.step !== undefined) input.step = String(field.step);
+  }
+
+  wrap.append(label, input);
+  return { wrapper: wrap, input };
+}
+
+function readStrategyParams() {
+  const params = {};
+  for (const { field, input } of activeFieldBindings) {
+    if (field.type === 'checkbox') {
+      params[field.key] = Boolean(input.checked);
+    } else if (field.type === 'select') {
+      params[field.key] = input.value;
+    } else {
+      let val = Number(input.value);
+      if (!Number.isFinite(val)) val = field.default;
+      if (field.min !== undefined) val = Math.max(field.min, val);
+      if (field.max !== undefined) val = Math.min(field.max, val);
+      if (field.integer) val = Math.floor(val);
+      params[field.key] = val;
+    }
+  }
+  return params;
+}
+
+function syncConditionalVisibility() {
+  const params = readStrategyParams();
+  for (const { field, wrapper } of activeFieldBindings) {
+    if (typeof field.showWhen === 'function') {
+      wrapper.hidden = !field.showWhen(params);
+    }
+  }
+  for (const rowEl of els.strategyControls.querySelectorAll('.field-row')) {
+    const allHidden = Array.from(rowEl.children).every((child) => child.hidden);
+    rowEl.hidden = allHidden;
+  }
+}
+
+function renderStrategyControls(strategy) {
+  els.strategyControls.innerHTML = '';
+  activeFieldBindings = [];
+
+  for (const section of strategy.sections || []) {
+    const secEl = document.createElement('section');
+    secEl.className = 'control-section';
+
+    const h2 = document.createElement('h2');
+    h2.className = 'section-heading';
+    h2.textContent = section.title;
+    secEl.appendChild(h2);
+
+    for (const row of section.rows || []) {
+      const fields = Array.isArray(row) ? row : [row];
+      const container = fields.length > 1 ? document.createElement('div') : secEl;
+      if (fields.length > 1) {
+        container.className = 'field-row';
+        secEl.appendChild(container);
+      }
+
+      for (const field of fields) {
+        const { wrapper, input } = createFieldElement(field);
+        input.addEventListener('change', () => {
+          syncConditionalVisibility();
+          executeSimulation();
+        });
+        container.appendChild(wrapper);
+        activeFieldBindings.push({ field, wrapper, input });
+      }
+    }
+
+    if (section.hint) {
+      const p = document.createElement('p');
+      p.className = 'field-hint';
+      p.textContent = section.hint;
+      secEl.appendChild(p);
+    }
+
+    els.strategyControls.appendChild(secEl);
+  }
+
+  syncConditionalVisibility();
 }
 
 function syncStrategyUI() {
-  const strat = getActiveStrategy();
-  const isDonchian = strat.id === donchianStrategy.id;
+  const strategy = getActiveStrategy();
+  els.brandSubtitle.textContent = strategy.subtitle;
+  renderStrategyControls(strategy);
 
-  els.brandSubtitle.textContent = strat.subtitle;
-  els.donchianControls.hidden = !isDonchian;
-  els.rsiControls.hidden = isDonchian;
-
+  const reasons = strategy.exitReasons || ['Em aberto'];
   const options = ['<option value="all">Todas as saídas</option>'].concat(
-    strat.exitReasons.map((r) => `<option value="${r}">${r}</option>`)
+    reasons.map((r) => `<option value="${r}">${r}</option>`)
   );
   els.reasonFilter.innerHTML = options.join('');
 }
 
-function readParams() {
-  const base = {
+function readAllParams() {
+  return {
     startDate: els.startDate.value,
     endDate: els.endDate.value,
     initialCapital: Number(els.initialCapital.value) || 10000,
     feePct: Math.max(0, Number(els.feePct.value) || 0),
-  };
-
-  if (getActiveStrategy().id === rsiSteroidsStrategy.id) {
-    return {
-      ...base,
-      rsiLen: Math.max(1, Math.floor(Number(els.rsiLen.value) || RSI_STEROIDS_DEFAULTS.rsiLen)),
-      ema1Len: Math.max(1, Math.floor(Number(els.ema1Len.value) || RSI_STEROIDS_DEFAULTS.ema1Len)),
-      ema2Len: Math.max(1, Math.floor(Number(els.ema2Len.value) || RSI_STEROIDS_DEFAULTS.ema2Len)),
-      usarRompimento: Boolean(els.usarRompimento.checked),
-      nivelCompra: Number(els.nivelCompra.value) || RSI_STEROIDS_DEFAULTS.nivelCompra,
-      degrauQueda: Math.max(1, Number(els.degrauQueda.value) || RSI_STEROIDS_DEFAULTS.degrauQueda),
-      tpPerc: Math.max(0.1, Number(els.tpPerc.value) || RSI_STEROIDS_DEFAULTS.tpPerc),
-      slPerc: Math.max(0.1, Number(els.slPerc.value) || RSI_STEROIDS_DEFAULTS.slPerc),
-    };
-  }
-
-  return {
-    ...base,
-    entryPeriod: Math.max(2, Number(els.entryPeriod.value) || DONCHIAN_DEFAULTS.entryPeriod),
-    exitPeriod: Math.max(2, Number(els.exitPeriod.value) || DONCHIAN_DEFAULTS.exitPeriod),
-    emaPeriod: Math.max(5, Number(els.emaPeriod.value) || DONCHIAN_DEFAULTS.emaPeriod),
-    trailingStopPct: Math.max(0, Number(els.trailingStopPct.value) || 0),
-    circuitBreakerPct: Math.max(0, Number(els.circuitBreakerPct.value) || 0),
-    sizingMode: els.sizingMode.value === 'full' ? 'full' : 'atr',
-    atrRiskPct: Math.max(0.1, Number(els.atrRiskPct.value) || DONCHIAN_DEFAULTS.atrRiskPct),
-    atrPeriod: Math.max(2, Number(els.atrPeriod.value) || DONCHIAN_DEFAULTS.atrPeriod),
+    ...readStrategyParams(),
   };
 }
 
-function applyDefaults() {
+function resetCurrentForm() {
   els.initialCapital.value = '10000';
   els.feePct.value = '0.05';
 
-  // Donchian
-  els.entryPeriod.value = String(DONCHIAN_DEFAULTS.entryPeriod);
-  els.exitPeriod.value = String(DONCHIAN_DEFAULTS.exitPeriod);
-  els.emaPeriod.value = String(DONCHIAN_DEFAULTS.emaPeriod);
-  els.trailingStopPct.value = String(DONCHIAN_DEFAULTS.trailingStopPct);
-  els.circuitBreakerPct.value = String(DONCHIAN_DEFAULTS.circuitBreakerPct);
-  els.sizingMode.value = DONCHIAN_DEFAULTS.sizingMode;
-  els.atrRiskPct.value = String(DONCHIAN_DEFAULTS.atrRiskPct);
-  els.atrPeriod.value = String(DONCHIAN_DEFAULTS.atrPeriod);
-  syncSizingVisibility();
-
-  // RSI on Steroids
-  els.rsiLen.value = String(RSI_STEROIDS_DEFAULTS.rsiLen);
-  els.ema1Len.value = String(RSI_STEROIDS_DEFAULTS.ema1Len);
-  els.ema2Len.value = String(RSI_STEROIDS_DEFAULTS.ema2Len);
-  els.usarRompimento.checked = RSI_STEROIDS_DEFAULTS.usarRompimento;
-  els.nivelCompra.value = String(RSI_STEROIDS_DEFAULTS.nivelCompra);
-  els.degrauQueda.value = String(RSI_STEROIDS_DEFAULTS.degrauQueda);
-  els.tpPerc.value = String(RSI_STEROIDS_DEFAULTS.tpPerc);
-  els.slPerc.value = String(RSI_STEROIDS_DEFAULTS.slPerc);
-}
-
-function syncSizingVisibility() {
-  els.atrRiskGroup.hidden = els.sizingMode.value !== 'atr';
+  const defaults = getStrategyDefaults(getActiveStrategy());
+  for (const { field, input } of activeFieldBindings) {
+    const val = defaults[field.key];
+    if (field.type === 'checkbox') {
+      input.checked = Boolean(val);
+    } else {
+      input.value = String(val);
+    }
+  }
+  syncConditionalVisibility();
 }
 
 function setDefaultDateRange(candles) {
@@ -205,16 +268,14 @@ function setDefaultDateRange(candles) {
 
 function renderKpis(result) {
   const m = result.metrics;
-  const isRsi = result.strategyId === rsiSteroidsStrategy.id;
 
   els.kpiReturn.textContent = fmtPct(m.netReturnPct);
   els.kpiReturn.className = `kpi-value ${m.netReturnPct >= 0 ? 'is-positive' : 'is-negative'}`;
   els.kpiReturnSub.textContent = `${brl.format(m.finalEquity)} | Buy & Hold ${fmtPct(m.bhReturnPct)}`;
 
   els.kpiDrawdown.textContent = `-${fmtPct(m.maxDrawdownPct, false)}`;
-  els.kpiDrawdownSub.textContent = isRsi
-    ? `Buy & Hold -${fmtPct(m.bhMaxDrawdownPct, false)} | ${m.extraSignals} sinal(is) ✔`
-    : `Buy & Hold -${fmtPct(m.bhMaxDrawdownPct, false)} | ${m.breakerTrips} breaker(s)`;
+  const notePart = m.drawdownNote ? ` | ${m.drawdownNote}` : '';
+  els.kpiDrawdownSub.textContent = `Buy & Hold -${fmtPct(m.bhMaxDrawdownPct, false)}${notePart}`;
 
   els.kpiSharpe.textContent = fmtNum(m.sharpe, 2);
   els.kpiSharpeSub.textContent = `Buy & Hold ${fmtNum(m.bhSharpe, 2)} | CAGR ${fmtPct(m.cagrPct)}`;
@@ -286,7 +347,7 @@ function executeSimulation() {
   clearError();
   try {
     const strategy = getActiveStrategy();
-    const params = readParams();
+    const params = readAllParams();
     const result = runBacktest(currentDataset.candles, strategy, params);
     lastResult = result;
 
@@ -384,39 +445,14 @@ function bindEvents() {
   });
 
   els.tickerSelect.addEventListener('change', handleTickerChange);
-  els.sizingMode.addEventListener('change', () => {
-    syncSizingVisibility();
-    executeSimulation();
-  });
 
-  const liveInputs = [
-    els.startDate,
-    els.endDate,
-    els.initialCapital,
-    els.feePct,
-    els.entryPeriod,
-    els.exitPeriod,
-    els.emaPeriod,
-    els.trailingStopPct,
-    els.circuitBreakerPct,
-    els.atrRiskPct,
-    els.atrPeriod,
-    els.rsiLen,
-    els.ema1Len,
-    els.ema2Len,
-    els.usarRompimento,
-    els.nivelCompra,
-    els.degrauQueda,
-    els.tpPerc,
-    els.slPerc,
-  ];
-  for (const input of liveInputs) {
+  for (const input of [els.startDate, els.endDate, els.initialCapital, els.feePct]) {
     input.addEventListener('change', executeSimulation);
   }
 
   els.runBtn.addEventListener('click', executeSimulation);
   els.resetBtn.addEventListener('click', () => {
-    applyDefaults();
+    resetCurrentForm();
     if (currentDataset) setDefaultDateRange(currentDataset.candles);
     executeSimulation();
   });
@@ -431,7 +467,10 @@ function bindEvents() {
 }
 
 async function init() {
-  applyDefaults();
+  els.strategySelect.innerHTML = STRATEGIES.map(
+    (s) => `<option value="${s.id}">${s.label}</option>`
+  ).join('');
+
   syncStrategyUI();
   bindEvents();
 
