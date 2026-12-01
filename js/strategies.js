@@ -793,3 +793,222 @@ export const STRATEGIES = [
     },
   },
 ];
+  // --------------------------------------------------------------------------
+  // 3. QUEDA NO FECHAMENTO (SWING SEM DAYTRADE, MÚLTIPLAS POSIÇÕES)
+  // --------------------------------------------------------------------------
+  {
+    id: 'queda-fechamento',
+    label: 'Queda no fechamento (Swing)',
+    subtitle: 'Compra no fechamento em queda forte frente à abertura, permitindo múltiplas posições abertas',
+    exitReasons: ['Take Profit', 'Stop Loss', 'Em aberto'],
+    sections: [
+      {
+        title: 'Regras de entrada e alvo',
+        hint: 'Compra no fechamento do candle que cair X% ou mais em relação à abertura, mesmo se já houver posição aberta (respeitando o caixa disponível). Saídas só ocorrem a partir do pregão seguinte.',
+        rows: [
+          [
+            { key: 'dropPct', label: 'Queda abaixo da abertura (%)', type: 'number', default: 5, min: 0.5, max: 50, step: 0.5 },
+            { key: 'tpPerc', label: 'Alvo de venda / TP (%)', type: 'number', default: 10, min: 0.5, max: 300, step: 0.5 },
+          ],
+          {
+            key: 'allocPct',
+            label: 'Alocação por sinal (% do capital inicial)',
+            type: 'number',
+            default: 50,
+            min: 5,
+            max: 100,
+            step: 5,
+          },
+        ],
+      },
+      {
+        title: 'Stop Loss opcional',
+        hint: 'Se o Stop Loss estiver desativado, cada posição segue aberta até atingir seu alvo de venda. Com Stop Loss ativo, em caso de toque duplo no mesmo pregão, o Stop Loss tem prioridade.',
+        rows: [
+          { key: 'useStopLoss', label: 'Ativar Stop Loss', type: 'checkbox', default: false },
+          {
+            key: 'slPerc',
+            label: 'Stop Loss (%)',
+            type: 'number',
+            default: 5,
+            min: 0.5,
+            max: 99,
+            step: 0.5,
+            showWhen: (p) => Boolean(p.useStopLoss),
+          },
+        ],
+      },
+    ],
+
+    simulate(candles, startIdx, endIdx, params, ctx) {
+      const { initialCapital, feeRate, daysBetween } = ctx;
+
+      let cash = initialCapital;
+      const openPositions = [];
+      let totalFees = 0;
+
+      let globalPeak = initialCapital;
+      let maxDrawdownPct = 0;
+
+      const equitySeries = [];
+      const drawdownSeries = [];
+      const trades = [];
+      const markers = [];
+
+      const allocFraction = Math.min(1, Math.max(0.01, (Number(params.allocPct) || 50) / 100));
+
+      for (let i = startIdx; i <= endIdx; i++) {
+        const bar = candles[i];
+
+        // 1. Avalia saídas apenas de posições abertas em pregões anteriores (zero daytrade)
+        for (let pIdx = openPositions.length - 1; pIdx >= 0; pIdx--) {
+          const pos = openPositions[pIdx];
+          if (pos.entryIdx >= i) continue;
+
+          let exitPrice = null;
+          let reason = null;
+
+          if (pos.slPrice !== null && bar.open <= pos.slPrice) {
+            exitPrice = bar.open;
+            reason = 'Stop Loss';
+          } else if (bar.open >= pos.tpPrice) {
+            exitPrice = bar.open;
+            reason = 'Take Profit';
+          } else if (pos.slPrice !== null && bar.low <= pos.slPrice) {
+            exitPrice = pos.slPrice;
+            reason = 'Stop Loss';
+          } else if (bar.high >= pos.tpPrice) {
+            exitPrice = pos.tpPrice;
+            reason = 'Take Profit';
+          }
+
+          if (reason) {
+            const grossProceeds = pos.shares * exitPrice;
+            const exitFee = grossProceeds * feeRate;
+            const netProceeds = grossProceeds - exitFee;
+            cash += netProceeds;
+            totalFees += exitFee;
+
+            const tradeFees = pos.entryFee + exitFee;
+            const grossPnl = grossProceeds - pos.entryCost;
+            const netPnl = netProceeds - pos.totalDeployed;
+
+            trades.push({
+              id: trades.length + 1,
+              entryDate: pos.entryDate,
+              exitDate: bar.time,
+              entryPrice: pos.entryPrice,
+              exitPrice,
+              shares: pos.shares,
+              allocationPct: pos.allocationPct,
+              grossPnl,
+              fees: tradeFees,
+              netPnl,
+              returnPct: (netPnl / pos.totalDeployed) * 100,
+              holdingDays: daysBetween(pos.entryDate, bar.time),
+              exitReason: reason,
+              isOpen: false,
+            });
+
+            markers.push({
+              time: bar.time,
+              position: 'aboveBar',
+              color: reason === 'Take Profit' ? '#0B6E4F' : '#C4322B',
+              shape: 'arrowDown',
+              text: reason === 'Take Profit' ? 'TP' : 'SL',
+            });
+
+            openPositions.splice(pIdx, 1);
+          }
+        }
+
+        // 2. Novo sinal no fechamento: permite entrar mesmo com posições já abertas
+        const dropFromOpenPct = bar.open > 0 ? ((bar.open - bar.close) / bar.open) * 100 : 0;
+        if (dropFromOpenPct >= params.dropPct && bar.close > 0 && cash > 0) {
+          const desiredCapital = initialCapital * allocFraction;
+          const capitalToDeploy = Math.min(cash, desiredCapital);
+
+          if (capitalToDeploy > 0) {
+            const entryCost = capitalToDeploy / (1 + feeRate);
+            const entryFee = capitalToDeploy - entryCost;
+            const shares = entryCost / bar.close;
+
+            cash -= capitalToDeploy;
+            totalFees += entryFee;
+
+            openPositions.push({
+              entryIdx: i,
+              entryDate: bar.time,
+              entryPrice: bar.close,
+              shares,
+              entryCost,
+              entryFee,
+              totalDeployed: capitalToDeploy,
+              allocationPct: (capitalToDeploy / initialCapital) * 100,
+              tpPrice: bar.close * (1 + params.tpPerc / 100),
+              slPrice:
+                params.useStopLoss && params.slPerc > 0
+                  ? bar.close * (1 - params.slPerc / 100)
+                  : null,
+            });
+
+            markers.push({
+              time: bar.time,
+              position: 'belowBar',
+              color: '#0B6E4F',
+              shape: 'arrowUp',
+              text: `C -${dropFromOpenPct.toFixed(1)}%`,
+            });
+          }
+        }
+
+        const positionsValue = openPositions.reduce((acc, p) => acc + p.shares * bar.close, 0);
+        const dayEquity = cash + positionsValue;
+        if (dayEquity > globalPeak) globalPeak = dayEquity;
+        const ddPct = globalPeak > 0 ? ((dayEquity - globalPeak) / globalPeak) * 100 : 0;
+        if (Math.abs(ddPct) > maxDrawdownPct) maxDrawdownPct = Math.abs(ddPct);
+
+        equitySeries.push({ time: bar.time, value: dayEquity });
+        drawdownSeries.push({ time: bar.time, value: ddPct });
+      }
+
+      const lastBar = candles[endIdx];
+      for (const pos of openPositions) {
+        const markValue = pos.shares * lastBar.close;
+        const estExitFee = markValue * feeRate;
+        const netPnl = markValue - estExitFee - pos.totalDeployed;
+        trades.push({
+          id: trades.length + 1,
+          entryDate: pos.entryDate,
+          exitDate: lastBar.time,
+          entryPrice: pos.entryPrice,
+          exitPrice: lastBar.close,
+          shares: pos.shares,
+          allocationPct: pos.allocationPct,
+          grossPnl: markValue - pos.entryCost,
+          fees: pos.entryFee,
+          netPnl,
+          returnPct: (netPnl / pos.totalDeployed) * 100,
+          holdingDays: daysBetween(pos.entryDate, lastBar.time),
+          exitReason: 'Em aberto',
+          isOpen: true,
+        });
+      }
+
+      return {
+        equitySeries,
+        drawdownSeries,
+        maxDrawdownPct,
+        trades,
+        hasOpenTrade: openPositions.length > 0,
+        totalFees,
+        markers,
+        drawdownNote: params.useStopLoss ? `SL ativo (-${params.slPerc}%)` : 'Sem Stop Loss',
+        priceOverlays: [],
+        markerLegend: 'C = Compra no fechamento / TP = Alvo atingido / SL = Stop Loss',
+        oscillator: null,
+      };
+    },
+  },
+];
+                     
