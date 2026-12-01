@@ -575,3 +575,7 @@ table.trade-table {
   background: #E6F4EF;
   color: #08563D;
 }
+/* Garante que campos condicionais ocultos via [hidden] não sejam exibidos por flex/grid */
+[hidden] {
+  display: none !important;
+}
