@@ -1,3 +1,5 @@
+import { getStrategyDefaults } from './strategies.js';
+
 const TRADING_DAYS_PER_YEAR = 252;
 
 function computeSharpe(equityValues) {
@@ -38,7 +40,7 @@ export function runBacktest(candles, strategy, rawParams) {
   }
 
   const params = {
-    ...strategy.defaults,
+    ...getStrategyDefaults(strategy),
     ...rawParams,
   };
   const initialCapital = Math.max(100, Number(params.initialCapital) || 10_000);
@@ -56,14 +58,13 @@ export function runBacktest(candles, strategy, rawParams) {
     throw new Error('O intervalo selecionado tem menos de 6 pregões. Amplie as datas.');
   }
 
-  // 1. Rodar a estratégia selecionada
   const sim = strategy.simulate(candles, startIdx, endIdx, params, {
     initialCapital,
     feeRate,
     daysBetween,
   });
 
-  // 2. Buy & Hold de referência na mesma janela
+  // Buy & Hold de referência na mesma janela
   const bhFirstPrice = candles[startIdx].close;
   const bhEntryFee = initialCapital * (feeRate / (1 + feeRate));
   const bhShares = (initialCapital - bhEntryFee) / bhFirstPrice;
@@ -83,7 +84,7 @@ export function runBacktest(candles, strategy, rawParams) {
     bhDrawdownSeries.push({ time: bar.time, value: bhDdPct });
   }
 
-  // 3. Estatísticas consolidadas
+  // Estatísticas consolidadas
   const closedTrades = sim.trades.filter((t) => !t.isOpen);
   const winners = closedTrades.filter((t) => t.netPnl > 0);
   const losers = closedTrades.filter((t) => t.netPnl <= 0);
@@ -145,8 +146,7 @@ export function runBacktest(candles, strategy, rawParams) {
       avgLossDays,
       totalFees: sim.totalFees,
       avgAllocationPct,
-      breakerTrips: sim.extraMeta?.breakerTrips ?? 0,
-      extraSignals: sim.extraMeta?.extraSignals ?? 0,
+      drawdownNote: sim.drawdownNote || '',
     },
     series: {
       equity: sim.equitySeries,
@@ -154,10 +154,10 @@ export function runBacktest(candles, strategy, rawParams) {
       drawdown: sim.drawdownSeries,
       bhDrawdown: bhDrawdownSeries,
       candles: candles.slice(startIdx, endIdx + 1),
-      priceOverlays: sim.priceOverlays,
-      markers: sim.markers,
-      markerLegend: sim.markerLegend,
-      oscillator: sim.oscillator,
+      priceOverlays: sim.priceOverlays || [],
+      markers: sim.markers || [],
+      markerLegend: sim.markerLegend || '',
+      oscillator: sim.oscillator || null,
     },
     trades: sim.trades,
   };
