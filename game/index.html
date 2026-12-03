@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beacon Loop Starter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111318;
+      color: #f2f4f8;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+    .wrap { display: flex; flex-direction: column; gap: 8px; width: min(800px, 100%); }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      background: #1b202b;
+      padding: 10px 14px;
+      border-radius: 8px;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      background: #171c26;
+      border-radius: 8px;
+      display: block;
+      touch-action: none;
+    }
+    label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hud">
+      <div id="quest-hud">Quest: Loading...</div>
+      <label><input type="checkbox" id="reduced-motion" /> Reduced Motion</label>
+    </div>
+    <canvas id="game" width="800" height="600"></canvas>
+  </div>
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
