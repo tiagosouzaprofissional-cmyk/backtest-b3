@@ -57,9 +57,7 @@ export function createQuestManager(state, events) {
   }
 
   function getStatusText() {
-    if (quest.stage === "COMPLETED") {
-      return "Beacon Lit (Complete)";
-    }
+    if (quest.stage === "COMPLETED") return "Beacon Lit (Complete)";
     const prefix = quest.stage === "ACTIVE" ? "Light the Beacon" : "Explore Ruins";
     return `${prefix}: Shards ${state.inventory.relic_shards}/${quest.shardsRequired}`;
   }
