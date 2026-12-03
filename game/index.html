@@ -2,50 +2,96 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Beacon Loop Starter</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Beacon Loop 3D Starter</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       background: #111318;
       color: #f2f4f8;
       font-family: system-ui, -apple-system, sans-serif;
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      padding: 12px;
+      touch-action: none;
+      user-select: none;
     }
-    .wrap { display: flex; flex-direction: column; gap: 8px; width: min(800px, 100%); }
+    #app { position: relative; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; }
     .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      font-size: 14px;
-      background: #1b202b;
       padding: 10px 14px;
-      border-radius: 8px;
-    }
-    canvas {
-      width: 100%;
-      height: auto;
-      aspect-ratio: 4 / 3;
-      background: #171c26;
-      border-radius: 8px;
-      display: block;
-      touch-action: none;
+      background: rgba(24, 29, 40, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      font-size: 14px;
+      z-index: 10;
     }
     label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .touch-zone {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      z-index: 10;
+    }
+    .touch-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 44px;
+      height: 44px;
+      margin: -22px 0 0 -22px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.32);
+      pointer-events: none;
+    }
+    .interact-btn {
+      position: absolute;
+      bottom: 36px;
+      right: 24px;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid rgba(6, 214, 160, 0.55);
+      background: rgba(6, 214, 160, 0.18);
+      color: #f2f4f8;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      z-index: 10;
+      cursor: pointer;
+    }
+    .interact-btn:active { background: rgba(6, 214, 160, 0.4); }
   </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <div class="wrap">
+  <div id="app">
     <div class="hud">
       <div id="quest-hud">Quest: Loading...</div>
       <label><input type="checkbox" id="reduced-motion" /> Reduced Motion</label>
     </div>
-    <canvas id="game" width="800" height="600"></canvas>
+    <div id="joy-zone" class="touch-zone"><div id="joy-knob" class="touch-knob"></div></div>
+    <button id="interact-btn" class="interact-btn" type="button">ACT</button>
   </div>
-  <script type="module" src="./js/game.js"></script>
+  <script type="module" src="./js/game3d.js"></script>
 </body>
 </html>
