@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "isDemo": false,
   "tickers": [
     {
@@ -7,120 +7,120 @@
       "name": "iShares Ibovespa ETF",
       "type": "ETF",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2968
+      "lastDate": "2026-12-09",
+      "count": 2970
     },
     {
       "ticker": "BBAS3",
       "name": "Banco do Brasil",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "BBDC3",
       "name": "Bradesco ON",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "ITUB4",
       "name": "Itaú Unibanco PN",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "PETR4",
       "name": "Petrobras PN",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "VALE3",
       "name": "Vale ON",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "WEGE3",
       "name": "WEG ON",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "CPFE3",
       "name": "CPFL Energia",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "DIRR3",
       "name": "Direcional Engenharia",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "VULC3",
       "name": "Vulcabras",
       "type": "Ação",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "MELK3",
       "name": "Melnick",
       "type": "Ação",
       "firstDate": "2020-09-29",
-      "lastDate": "2026-12-07",
-      "count": 1540
+      "lastDate": "2026-12-09",
+      "count": 1542
     },
     {
       "ticker": "BRBI11",
       "name": "BR Partners",
       "type": "Unit",
       "firstDate": "2021-07-14",
-      "lastDate": "2026-12-07",
-      "count": 1348
+      "lastDate": "2026-12-09",
+      "count": 1350
     },
     {
       "ticker": "TRXF11",
       "name": "TRX Real Estate",
       "type": "FII",
       "firstDate": "2020-01-23",
-      "lastDate": "2026-12-07",
-      "count": 1711
+      "lastDate": "2026-12-09",
+      "count": 1713
     },
     {
       "ticker": "HGLG11",
       "name": "Pátria Logística",
       "type": "FII",
       "firstDate": "2015-01-02",
-      "lastDate": "2026-12-07",
-      "count": 2969
+      "lastDate": "2026-12-09",
+      "count": 2971
     },
     {
       "ticker": "XSPI11",
       "name": "XP Selection",
       "type": "ETF/FII",
       "firstDate": "2026-05-11",
-      "lastDate": "2026-12-07",
-      "count": 146
+      "lastDate": "2026-12-09",
+      "count": 148
     }
   ]
 }
