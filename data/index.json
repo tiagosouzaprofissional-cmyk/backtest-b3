@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "isDemo": false,
   "tickers": [
     {
@@ -8,7 +8,7 @@
       "type": "ETF",
       "firstDate": "2015-01-02",
       "lastDate": "2026-12-23",
-      "count": 2979
+      "count": 2980
     },
     {
       "ticker": "BBAS3",
